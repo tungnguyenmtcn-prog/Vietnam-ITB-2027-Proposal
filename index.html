@@ -25,13 +25,14 @@
   }
   .stage-wrap {
     position: fixed; inset: 0; z-index: 2;
+    overflow: hidden;
     perspective: 1800px;
-    display: flex; align-items: center; justify-content: center;
   }
   .stage {
-    position: relative; width: 1920px; height: 1080px;
+    position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
     transform-origin: center center;
     transform-style: preserve-3d;
+    transform: translate(-50%, -50%) scale(0.5);
     transition: transform 0.18s ease-out;
   }
   .s {
@@ -776,9 +777,9 @@
     var vp = getViewportSize();
     var sc = Math.min(vp.w / 1920, vp.h / 1080);
     if (isTouch) {
-      stage.style.transform = 'scale(' + sc + ')';
+      stage.style.transform = 'translate(-50%, -50%) scale(' + sc + ')';
     } else {
-      stage.style.transform = 'scale(' + sc + ') rotateY(' + (mx * 2.2).toFixed(2) + 'deg) rotateX(' + (-my * 1.6).toFixed(2) + 'deg)';
+      stage.style.transform = 'translate(-50%, -50%) scale(' + sc + ') rotateY(' + (mx * 2.2).toFixed(2) + 'deg) rotateX(' + (-my * 1.6).toFixed(2) + 'deg)';
     }
   }
   addEventListener('resize', fit);
