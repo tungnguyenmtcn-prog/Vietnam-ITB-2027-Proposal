@@ -249,6 +249,7 @@
 <div class="sh anim-shape" style="left:1047.6px;top:-100.8px;width:955.8px;height:955.8px;border-radius:50%;background:transparent;border:2.0px solid #8C7645;--d:220ms;"></div>
 <img class="pic anim-img is-png" src="pptx_media/img_f1b376440136.png" data-zoom="1" style="left:1698.6px;top:929.6px;width:157.1px;height:121.6px;--d:350ms;" loading="lazy">
 <div class="sh anim-shape" style="left:1195.5px;top:28.8px;width:678.3px;height:678.3px;border-radius:50%;background:transparent;border:1.5px solid #8C7645;--d:330ms;"></div>
+<canvas id="cover-nonla" class="anim-shape" width="640" height="640" style="left:1214.7px;top:48.0px;width:640px;height:640px;pointer-events:none;--d:360ms;"></canvas>
 </section>
 <section class="s" data-idx="2">
 <div class="tb anim-chrome" style="left:129.6px;top:57.6px;width:1368.0px;min-height:30.0px;--d:40ms;"><div class="p-line" style="text-align:left;"><span style="font-family:'Inter', 'Segoe UI', sans-serif;font-size:21.0px;color:#D8B565;font-weight:300;font-style:normal;letter-spacing:0.18em;">PHÂN TÍCH MẶT BẰNG &amp; ĐẦU BÀI</span></div></div>
@@ -886,6 +887,77 @@
       else go(cur - 1);
     }
   }, { passive: true });
+
+  // Cover Page only: 3D rotating Nón Lá wireframe vector inside the gold concentric rings
+  (function(){
+    var nlCanvas = document.getElementById('cover-nonla');
+    if (!nlCanvas) return;
+    var ctx = nlCanvas.getContext('2d');
+    var W = nlCanvas.width, H = nlCanvas.height;
+    var cx = W * 0.5, cy = H * 0.52;
+    var R = 225, coneH = 148;
+    var nRibs = 16, nRings = 7;
+    var tiltX = 0.52, tiltZ = 0.34, spin = 0;
+
+    function proj(x, y, z) {
+      var cs = Math.cos(spin), sn = Math.sin(spin);
+      var x1 = x * cs - z * sn;
+      var z1 = x * sn + z * cs;
+      var y1 = y;
+      var cx1 = Math.cos(tiltX), sx1 = Math.sin(tiltX);
+      var y2 = y1 * cx1 - z1 * sx1;
+      var z2 = y1 * sx1 + z1 * cx1;
+      var x2 = x1;
+      var cz1 = Math.cos(tiltZ), sz1 = Math.sin(tiltZ);
+      var x3 = x2 * cz1 - y2 * sz1;
+      var y3 = x2 * sz1 + y2 * cz1;
+      var p = 980 / (980 - z2);
+      return { x: cx + x3 * p, y: cy - y3 * p, z: z2 };
+    }
+
+    function drawNonLa() {
+      requestAnimationFrame(drawNonLa);
+      if (cur !== 0 && !gridOv.classList.contains('open')) return;
+      spin += 0.0075;
+      ctx.clearRect(0, 0, W, H);
+      var apex = proj(0, coneH * 0.62, 0);
+
+      for (var ri = 1; ri <= nRings; ri++) {
+        var f = ri / nRings;
+        var rr = R * f;
+        var yy = coneH * (0.62 - f);
+        var pts = [];
+        var segs = 64;
+        for (var k = 0; k <= segs; k++) {
+          var a = (k / segs) * Math.PI * 2;
+          pts.push(proj(Math.cos(a) * rr, yy, Math.sin(a) * rr));
+        }
+        ctx.lineWidth = (ri === nRings) ? 2.2 : 1.15;
+        for (var k = 0; k < segs; k++) {
+          var zAvg = (pts[k].z + pts[k + 1].z) * 0.5;
+          var depth = Math.max(0.22, Math.min(0.9, 0.54 + zAvg / (R * 1.9)));
+          ctx.strokeStyle = 'rgba(216,181,101,' + (ri === nRings ? depth : depth * 0.68).toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.moveTo(pts[k].x, pts[k].y);
+          ctx.lineTo(pts[k + 1].x, pts[k + 1].y);
+          ctx.stroke();
+        }
+      }
+
+      for (var i = 0; i < nRibs; i++) {
+        var ang = (i / nRibs) * Math.PI * 2;
+        var rim = proj(Math.cos(ang) * R, -coneH * 0.38, Math.sin(ang) * R);
+        var depth = Math.max(0.24, Math.min(0.92, 0.55 + rim.z / (R * 1.8)));
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(228,196,120,' + depth.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.moveTo(apex.x, apex.y);
+        ctx.lineTo(rim.x, rim.y);
+        ctx.stroke();
+      }
+    }
+    drawNonLa();
+  })();
 
   // 2. Three.js 3D Architectural Background Scene
   if (typeof THREE !== 'undefined') {
