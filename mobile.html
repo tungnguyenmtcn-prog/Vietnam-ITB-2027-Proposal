@@ -194,15 +194,42 @@
     background: rgba(4,14,30,0.94); backdrop-filter: blur(12px);
     padding: 42px; overflow-y: auto;
   }
-  .grid-ov.open { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; align-content: start; }
+  .grid-ov.open { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; align-content: start; }
+  @media (max-width: 720px) {
+    .grid-ov { padding: 18px; }
+    .grid-ov.open { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  }
   .grid-item {
     border: 1px solid rgba(216,181,101,0.32); border-radius: 8px;
-    padding: 14px 16px; background: rgba(13,43,82,0.45); cursor: pointer;
+    padding: 10px; background: rgba(13,43,82,0.45); cursor: pointer;
     transition: border-color 0.2s, transform 0.2s;
   }
   .grid-item:hover, .grid-item.cur { border-color: #d8b565; transform: translateY(-2px); background: rgba(13,43,82,0.8); }
-  .grid-item b { display: block; color: #d8b565; font-size: 13px; margin-bottom: 6px; }
-  .grid-item span { display: block; color: #f2ead8; font-size: 14px; line-height: 1.35; }
+  .grid-thumb {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+    border-radius: 5px; margin-bottom: 8px;
+    background: radial-gradient(circle at 70% 30%, #0d2b52 0%, #041022 100%);
+    border: 1px solid rgba(216,181,101,0.22);
+  }
+  .grid-thumb .thumb-slide {
+    position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+    transform-origin: top left; pointer-events: none;
+  }
+  .grid-thumb .thumb-slide .anim-chrome,
+  .grid-thumb .thumb-slide .anim-title,
+  .grid-thumb .thumb-slide .anim-text,
+  .grid-thumb .thumb-slide .anim-bar,
+  .grid-thumb .thumb-slide .anim-shape,
+  .grid-thumb .thumb-slide .anim-img,
+  .grid-thumb .thumb-slide .anim-hero-img,
+  .grid-thumb .thumb-slide .anim-row,
+  .grid-thumb .thumb-slide .anim-lotus-cover {
+    opacity: 1 !important; transform: none !important; filter: none !important;
+    animation: none !important; transition: none !important;
+  }
+  .grid-meta { display: flex; align-items: baseline; gap: 8px; }
+  .grid-item b { flex: none; color: #d8b565; font-size: 12px; margin: 0; }
+  .grid-item span { display: block; color: #f2ead8; font-size: 13px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -722,20 +749,52 @@
     else { autoTimer = setInterval(function(){ go((cur + 1) % total); }, 6500); this.textContent = '⏸'; }
   };
 
-  // Overview grid
+  // Overview grid with live 16:9 miniature slide thumbnails
   var gridOv = document.getElementById('grid-ov');
   slides.forEach(function(s, idx){
     var item = document.createElement('div');
     item.className = 'grid-item';
-    var texts = [].slice.call(s.querySelectorAll('.tb')).map(function(t){ return t.textContent.trim(); }).filter(Boolean);
+
+    var thumbBox = document.createElement('div');
+    thumbBox.className = 'grid-thumb';
+    var clone = s.cloneNode(true);
+    clone.className = 'thumb-slide';
+    thumbBox.appendChild(clone);
+    item.appendChild(thumbBox);
+
+    var texts = [].slice.call(s.querySelectorAll('.tb')).map(function(t){
+      return t.textContent.replace(/\s+/g, ' ').trim();
+    }).filter(function(txt){
+      return txt && !/^\d{1,2}$/.test(txt);
+    });
     var title = texts[1] || texts[0] || ('Slide ' + (idx + 1));
-    item.innerHTML = '<b>Slide ' + String(idx + 1).padStart(2, '0') + '</b><span>' + title.slice(0, 68) + '</span>';
+
+    var meta = document.createElement('div');
+    meta.className = 'grid-meta';
+    var bEl = document.createElement('b');
+    bEl.textContent = String(idx + 1).padStart(2, '0');
+    var spanEl = document.createElement('span');
+    spanEl.textContent = title.slice(0, 68);
+    meta.appendChild(bEl);
+    meta.appendChild(spanEl);
+    item.appendChild(meta);
+
     item.onclick = function(){ go(idx); gridOv.classList.remove('open'); };
     gridOv.appendChild(item);
   });
+  function scaleGridThumbs(){
+    if (!gridOv.classList.contains('open')) return;
+    gridOv.querySelectorAll('.grid-thumb').forEach(function(box){
+      var sc = box.clientWidth / 1920;
+      var inner = box.firstElementChild;
+      if (inner && sc > 0) inner.style.transform = 'scale(' + sc + ')';
+    });
+  }
+  addEventListener('resize', scaleGridThumbs);
   function toggleGrid(){
     gridOv.classList.toggle('open');
     [].slice.call(gridOv.children).forEach(function(c, i){ c.classList.toggle('cur', i === cur); });
+    if (gridOv.classList.contains('open')) requestAnimationFrame(scaleGridThumbs);
   }
   document.getElementById('btn-grid').onclick = toggleGrid;
 
