@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ITB Berlin 2027 · Gian hàng Việt Nam · Three.js Dynamic Proposal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -139,7 +139,37 @@
     padding: 6px 12px; font-size: 13px; color: #f2ead8;
     opacity: 0.72; transition: opacity 0.25s;
   }
-  .hud:hover { opacity: 1; }
+  .hud:hover, .hud.active { opacity: 1; }
+  .hud.auto-hide { opacity: 0.18; }
+  @media (hover: none) and (pointer: coarse) {
+    .hud { bottom: max(10px, env(safe-area-inset-bottom)); padding: 5px 10px; gap: 6px; }
+    .hud button { font-size: 16px; padding: 6px 10px; }
+  }
+  @media (max-height: 540px) and (orientation: landscape) {
+    .hud { transform: translateX(-50%) scale(0.84); bottom: max(6px, env(safe-area-inset-bottom)); }
+  }
+
+  /* Mobile Portrait Rotate Hint */
+  .rotate-hint {
+    display: none; position: fixed; inset: 0; z-index: 60;
+    background: rgba(4,16,34,0.92); backdrop-filter: blur(10px);
+    flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 28px; color: #f2ead8;
+  }
+  .rotate-hint .rh-icon {
+    font-size: 46px; color: #d8b565; margin-bottom: 14px;
+    animation: rhSpin 2.2s ease-in-out infinite;
+  }
+  @keyframes rhSpin { 0%,100%{ transform: rotate(0deg); } 50%{ transform: rotate(-90deg); } }
+  .rotate-hint h3 { font-family: "Playfair Display", Georgia, serif; font-size: 24px; font-weight: 400; margin: 0 0 8px; color: #d8b565; }
+  .rotate-hint p { font-size: 14px; color: #cfd6e2; max-width: 300px; line-height: 1.5; margin: 0 0 18px; }
+  .rotate-hint button {
+    background: rgba(216,181,101,0.18); border: 1px solid rgba(216,181,101,0.55);
+    color: #f2ead8; padding: 8px 18px; border-radius: 999px; font-size: 13px; cursor: pointer;
+  }
+  @media (max-width: 900px) and (orientation: portrait) {
+    .rotate-hint:not(.dismissed) { display: flex; }
+  }
   .hud button {
     background: transparent; border: none; color: #d8b565;
     cursor: pointer; font-size: 15px; padding: 4px 8px; border-radius: 999px;
@@ -644,6 +674,12 @@
 
 <div class="grid-ov" id="grid-ov"></div>
 <div class="lightbox" id="lb"><img id="lb-img"></div>
+<div class="rotate-hint" id="rotate-hint">
+  <div class="rh-icon">📱</div>
+  <h3>Xoay ngang điện thoại</h3>
+  <p>Để xem trọn vẹn Proposal 16:9 với hiệu ứng 3D và vuốt trái/phải chuyển trang mượt mà.</p>
+  <button id="rh-close">Vẫn xem dọc</button>
+</div>
 
 <script src="vendor/three.min.js"></script>
 <script>
@@ -728,20 +764,68 @@
     else if (e.deltaY < -15) go(cur - 1);
   }, { passive: true });
 
-  // Fit stage + subtle 3D mouse parallax
+  // Fit stage + subtle 3D mouse parallax + mobile landscape support
   var stage = document.getElementById('stage');
   var mx = 0, my = 0;
+  var isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  function getViewportSize() {
+    if (window.visualViewport) return { w: window.visualViewport.width, h: window.visualViewport.height };
+    return { w: document.documentElement.clientWidth || innerWidth, h: document.documentElement.clientHeight || innerHeight };
+  }
   function fit() {
-    var sc = Math.min(innerWidth / 1920, innerHeight / 1080);
-    stage.style.transform = 'scale(' + sc + ') rotateY(' + (mx * 2.2).toFixed(2) + 'deg) rotateX(' + (-my * 1.6).toFixed(2) + 'deg)';
+    var vp = getViewportSize();
+    var sc = Math.min(vp.w / 1920, vp.h / 1080);
+    if (isTouch) {
+      stage.style.transform = 'scale(' + sc + ')';
+    } else {
+      stage.style.transform = 'scale(' + sc + ') rotateY(' + (mx * 2.2).toFixed(2) + 'deg) rotateX(' + (-my * 1.6).toFixed(2) + 'deg)';
+    }
   }
   addEventListener('resize', fit);
+  addEventListener('orientationchange', function(){ setTimeout(fit, 140); setTimeout(fit, 360); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
   addEventListener('mousemove', function(e){
+    if (isTouch) return;
     mx = (e.clientX / innerWidth - 0.5) * 2;
     my = (e.clientY / innerHeight - 0.5) * 2;
     fit();
   });
   fit();
+
+  // Mobile HUD auto-hide & rotate hint dismiss
+  var hudEl = document.querySelector('.hud');
+  var hudHideTimer = null;
+  function wakeHud() {
+    if (!hudEl) return;
+    hudEl.classList.remove('auto-hide');
+    hudEl.classList.add('active');
+    clearTimeout(hudHideTimer);
+    if (isTouch) {
+      hudHideTimer = setTimeout(function(){ hudEl.classList.remove('active'); hudEl.classList.add('auto-hide'); }, 3200);
+    }
+  }
+  var rh = document.getElementById('rotate-hint');
+  var rhClose = document.getElementById('rh-close');
+  if (rhClose && rh) rhClose.onclick = function(){ rh.classList.add('dismissed'); };
+
+  // Touch swipe left/right to navigate slides cleanly on mobile landscape
+  var touchStartX = 0, touchStartY = 0;
+  addEventListener('touchstart', function(e){
+    wakeHud();
+    if (!e.touches || !e.touches.length) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  addEventListener('touchend', function(e){
+    if (gridOv.classList.contains('open') || lb.classList.contains('open')) return;
+    if (!e.changedTouches || !e.changedTouches.length) return;
+    var dx = e.changedTouches[0].clientX - touchStartX;
+    var dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx < 0) go(cur + 1);
+      else go(cur - 1);
+    }
+  }, { passive: true });
 
   // 2. Three.js 3D Architectural Background Scene
   if (typeof THREE !== 'undefined') {
